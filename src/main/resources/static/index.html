@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeoPulse — 전국 시·군·구청 GIS 네트워크 · 라우팅 관제</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('jig_portal_theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/gis-monitor/vendor/ol.css" />
+  <link rel="stylesheet" href="/gis-monitor/styles.css?v=5" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">GP</div>
+      <div>
+        <h1>GeoPulse <span class="brand-sub">전국 시·군·구청 GIS 네트워크 · 라우팅 관제</span></h1>
+        <div class="brand-stack">Java 11 · Spring Boot 2.7 · PostGIS · OpenLayers · VWorld · BGP/OSPF Routing · Traceroute · SSE · Apache POI</div>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-pill"><span>시설물</span><strong id="kpi-total">0</strong></div>
+      <div class="kpi-pill ok"><span>정상</span><strong id="kpi-normal">0</strong></div>
+      <div class="kpi-pill warn"><span>경고</span><strong id="kpi-warn">0</strong></div>
+      <div class="kpi-pill down"><span>장애</span><strong id="kpi-down">0</strong></div>
+      <div class="kpi-pill"><span>총 회선</span><strong id="kpi-km">0 km</strong></div>
+      <div class="sse-pill" id="sse-status"><span class="sse-dot"></span><span>SSE 연결 중</span></div>
+    </div>
+
+    <div class="top-actions">
+      <button type="button" class="btn btn-sm btn-outline active-sim" id="btn-toggle-sim" title="자동 랜덤 폴링 시뮬레이션 켜기/끄기">자동감시 ON</button>
+      <button type="button" class="btn btn-sm btn-danger" id="btn-sim-fault">장애 시뮬레이션</button>
+      <button type="button" class="btn btn-sm btn-outline" id="btn-recover-all">전체 복구</button>
+      <a class="btn btn-sm btn-primary" href="/gis-monitor/api/reports/excel">엑셀 리포트</a>
+      <button type="button" class="btn btn-sm btn-outline" id="btn-arch-modal">기술 소개</button>
+      <button type="button" class="btn btn-sm btn-outline" id="btn-theme-toggle" title="라이트/다크 전환">다크</button>
+      <a class="btn btn-sm btn-outline" href="/">← 포트폴리오</a>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Left Panel -->
+    <aside class="panel-left">
+      <nav class="panel-tabs">
+        <button type="button" class="tab-btn active" data-tab="nodes">시설물 검색</button>
+        <button type="button" class="tab-btn" data-tab="routing">라우팅 경로</button>
+        <button type="button" class="tab-btn" data-tab="diag">정밀 진단</button>
+        <button type="button" class="tab-btn" data-tab="audit">변경 이력</button>
+        <button type="button" class="tab-btn" data-tab="events">장애 로그</button>
+      </nav>
+
+      <!-- TAB 1: Facility Search + Create/Link -->
+      <section class="tab-body active" id="tab-nodes">
+        <div class="search-box">
+          <input type="text" id="node-search" placeholder="시·군·구청명, 코드, 권역, IP, 설명 검색..." />
+          <div class="tool-row">
+            <select id="node-type-filter">
+              <option value="ALL">전체 유형</option>
+              <option value="CORE_DC">광역 코어 센터</option>
+              <option value="REGION_HUB">권역 허브</option>
+              <option value="EDGE_ROUTER">엣지 라우터</option>
+              <option value="IOT_GATEWAY">IoT 게이트웨이</option>
+            </select>
+            <select id="node-status-filter" style="width:92px;flex:0 0 92px;">
+              <option value="ALL">전체 상태</option>
+              <option value="NORMAL">정상</option>
+              <option value="WARNING">경고</option>
+              <option value="DOWN">장애</option>
+            </select>
+          </div>
+          <div class="search-meta-row">
+            <span id="node-count-label">검색 결과 0건</span>
+            <button type="button" class="text-link-btn hidden" id="btn-clear-search">필터 초기화</button>
+          </div>
+        </div>
+
+        <!-- Radius Search Result Box -->
+        <div class="radius-box hidden" id="radius-result-box">
+          <div class="mini-form-head">
+            <strong id="radius-result-title">PostGIS 반경 검색 결과</strong>
+            <button type="button" class="btn btn-xs btn-outline" id="btn-clear-radius">취소(ESC)</button>
+          </div>
+          <div id="radius-result-list" class="radius-list"></div>
+        </div>
+
+        <div class="create-bar">
+          <button type="button" class="btn btn-sm btn-primary" id="btn-pick-node" style="flex:1;">+ 시설물 생성</button>
+          <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-link-form" style="flex:1;">+ 회선 연결</button>
+        </div>
+
+        <!-- Create Node Form -->
+        <form id="form-add-node" class="mini-form hidden">
+          <div class="mini-form-head">
+            <strong>신규 시설물 생성 (PostGIS Point)</strong>
+            <button type="button" class="close-x" id="btn-cancel-node">✕</button>
+          </div>
+          <p class="form-hint" id="pick-hint">지도를 클릭하면 위경도 좌표가 자동으로 입력됩니다.</p>
+          <input id="new-node-name" type="text" placeholder="시설물명 (예: 평택시청 엣지)" required />
+          <div class="form-two">
+            <select id="new-node-type">
+              <option value="CORE_DC">광역 코어 센터</option>
+              <option value="REGION_HUB">권역 허브</option>
+              <option value="EDGE_ROUTER" selected>엣지 라우터</option>
+              <option value="IOT_GATEWAY">IoT 게이트웨이</option>
+            </select>
+            <input id="new-node-region" type="text" placeholder="권역 (예: 경기 평택시)" value="경기 권역" />
+          </div>
+          <div class="form-two">
+            <input id="new-node-ip" type="text" placeholder="관리 IP (미입력 시 자동)" />
+            <input id="new-node-code" type="text" placeholder="코드 (미입력 시 자동)" />
+          </div>
+          <div class="form-two">
+            <input id="new-node-lng" type="number" step="0.00001" placeholder="경도 (lng)" required />
+            <input id="new-node-lat" type="number" step="0.00001" placeholder="위도 (lat)" required />
+          </div>
+          <input id="new-node-desc" type="text" placeholder="시설물 설명 (선택)" />
+          <button type="submit" class="btn btn-sm btn-primary full">PostGIS에 시설물 저장</button>
+        </form>
+
+        <!-- Create Link Form -->
+        <form id="form-add-link" class="mini-form hidden">
+          <div class="mini-form-head">
+            <strong>신규 회선 연결 (ST_Length 자동 계산)</strong>
+            <button type="button" class="close-x" id="btn-cancel-link">✕</button>
+          </div>
+          <select id="link-src" required></select>
+          <select id="link-dst" required></select>
+          <div class="form-two">
+            <input id="link-name" type="text" placeholder="회선명 (미입력 시 자동)" />
+            <select id="link-bw">
+              <option value="10000">10 Gbps (10000M)</option>
+              <option value="5000">5 Gbps (5000M)</option>
+              <option value="2000">2 Gbps (2000M)</option>
+              <option value="1000" selected>1 Gbps (1000M)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-sm btn-primary full">회선 생성 및 거리 산출</button>
+        </form>
+
+        <div class="list-scroll" id="nodes-list"></div>
+      </section>
+
+      <!-- TAB 2: Nationwide Routing Paths (BGP/OSPF/MPLS + Shortest Path CTE) -->
+      <section class="tab-body" id="tab-routing">
+        <div class="sub-tabs">
+          <button type="button" class="sub-tab-btn active" data-subtab="rt-policy">전국 라우팅 정책 (10)</button>
+          <button type="button" class="sub-tab-btn" data-subtab="rt-cte">최단 경로 탐색 (CTE)</button>
+        </div>
+
+        <!-- Subtab A: Predefined Nationwide Routing Paths -->
+        <div class="subtab-pane active" id="rt-policy">
+          <div class="tool-row">
+            <select id="routing-proto-filter">
+              <option value="ALL">전체 프로토콜</option>
+              <option value="BGP">BGP (전국 간선)</option>
+              <option value="OSPF">OSPF (권역 횡단)</option>
+              <option value="MPLS">MPLS (전용/해저)</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-clear-routing" style="flex-shrink:0;">경로 해제</button>
+          </div>
+          <div class="list-scroll" id="routing-list"></div>
+        </div>
+
+        <!-- Subtab B: Ad-hoc Shortest Path (PostgreSQL WITH RECURSIVE) -->
+        <div class="subtab-pane" id="rt-cte">
+          <div class="info-box">
+            <strong>PostgreSQL WITH RECURSIVE 최단 경로 탐색</strong>
+            <p>임의의 두 시·군·구청 간 장애 구간을 우회하는 최단 경로 Top 5와 최소 가용 대역폭을 계산합니다.</p>
+          </div>
+          <div class="mini-form">
+            <label class="fld-lbl">출발 시설물</label>
+            <select id="route-from"></select>
+            <label class="fld-lbl">도착 시설물</label>
+            <select id="route-to"></select>
+            <div class="form-two">
+              <button type="button" class="btn btn-sm btn-primary" id="btn-find-routes">최단 경로 탐색</button>
+              <button type="button" class="btn btn-sm btn-outline" id="btn-clear-route">해제</button>
+            </div>
+          </div>
+          <div class="list-scroll" id="routes-result">
+            <div class="empty-note">출발·도착 시설물을 선택한 뒤 탐색을 실행하세요.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Hop-by-Hop Traceroute Diagnostic -->
+      <section class="tab-body" id="tab-diag">
+        <div class="info-box">
+          <strong>라우터 홉별 정밀 진단 (Traceroute · BlockingQueue)</strong>
+          <p>출발지부터 목적지까지 라우터를 순차 경유하며 추적하고, <strong>어느 지점에서 연결이 끊겼는지</strong> 지도와 홉 테이블에 강조 표시합니다.</p>
+        </div>
+        <div class="mini-form">
+          <label class="fld-lbl">출발 시설물</label>
+          <select id="trace-from"></select>
+          <label class="fld-lbl">도착 시설물</label>
+          <select id="trace-to"></select>
+          <label class="chk-row">
+            <input type="checkbox" id="trace-sim-break" />
+            <span>전 구간 정상일 때도 가상 단절 지점 시연</span>
+          </label>
+          <div class="form-two">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-run-trace" style="flex:1;">정밀 진단 (Traceroute)</button>
+            <button type="button" class="btn btn-sm btn-outline" id="btn-clear-trace">표시 지우기</button>
+          </div>
+          <div class="queue-status" id="diag-queue-status">비동기 워커 대기 중 (큐 0건)</div>
+        </div>
+        <div class="list-scroll" id="diag-results">
+          <div class="empty-note">출발·도착 시설물을 선택하고 정밀 진단을 실행하면 경유 홉과 단절 지점이 지도에 표시됩니다.</div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Create / Update / Delete Audit History -->
+      <section class="tab-body" id="tab-audit">
+        <div class="search-box">
+          <input type="text" id="audit-search" placeholder="대상명, 코드, 변경 내용 검색..." />
+          <div class="tool-row">
+            <select id="audit-action-filter">
+              <option value="ALL">전체 작업</option>
+              <option value="CREATE">생성 (CREATE)</option>
+              <option value="UPDATE">수정 (UPDATE)</option>
+              <option value="DELETE">삭제 (DELETE)</option>
+            </select>
+            <select id="audit-target-filter" style="width:105px;flex:0 0 105px;">
+              <option value="ALL">전체 대상</option>
+              <option value="NODE">시설물</option>
+              <option value="LINK">연결 회선</option>
+            </select>
+          </div>
+        </div>
+        <div class="list-scroll" id="audit-list"></div>
+      </section>
+
+      <!-- TAB 5: Live SSE Monitoring Events -->
+      <section class="tab-body" id="tab-events">
+        <div class="info-box">
+          <strong>실시간 장애 감시 로그 (SSE)</strong>
+          <p>전국 38개 시·군·구청 병렬 폴링 중 감지된 장애·경고·복구·진단 이력이 실시간으로 수신됩니다.</p>
+        </div>
+        <div class="list-scroll" id="events-list"></div>
+      </section>
+    </aside>
+
+    <!-- OpenLayers Map Stage -->
+    <main class="map-stage">
+      <div id="ol-map"></div>
+
+      <!-- Top-Left GIS Interactive Toolbar -->
+      <div class="gis-toolbar" id="gis-toolbar">
+        <button type="button" class="tool-btn" id="tool-add-node" title="지도를 클릭해 신규 시설물 생성">+ 시설물 생성</button>
+        <span class="tool-sep"></span>
+        <button type="button" class="tool-btn" id="tool-measure-dist" title="지도 클릭으로 길이 측정 (더블클릭 완료 / ESC 취소)">📏 길이 측정</button>
+        <button type="button" class="tool-btn" id="tool-measure-area" title="지도 클릭으로 면적 측정 (더블클릭 완료 / ESC 취소)">📐 면적 측정</button>
+        <div class="radius-group">
+          <button type="button" class="tool-btn" id="tool-radius" title="지도 클릭 지점 기준 PostGIS ST_DWithin 반경 검색">◎ 반경 검색</button>
+          <select id="radius-km-select" class="radius-select" title="반경 거리">
+            <option value="5000">5 km</option>
+            <option value="15000">15 km</option>
+            <option value="30000" selected>30 km</option>
+            <option value="50000">50 km</option>
+          </select>
+        </div>
+        <button type="button" class="tool-btn" id="tool-clear-measure" title="측정한 길이·면적·반경 모두 취소/지우기 (ESC)">✕ 측정 취소</button>
+        <span class="tool-sep"></span>
+        <button type="button" class="tool-btn" id="tool-fit-all" title="전국 시설물이 한눈에 보이도록 맞춤">⊞ 전국 보기</button>
+      </div>
+
+      <!-- Mode Guidance Banner with Cancel Button -->
+      <div class="map-banner hidden" id="map-mode-banner">
+        <span id="map-mode-text"></span>
+        <button type="button" class="banner-cancel-btn" id="btn-banner-cancel">취소 (ESC)</button>
+      </div>
+
+      <!-- Top-Right Basemap Switcher -->
+      <div class="basemap-bar" id="basemap-bar" title="배경지도 전환 (국토교통부 VWorld 서버 프록시)">
+        <button type="button" class="bm-btn active" data-bm="vworld-base">일반지도</button>
+        <button type="button" class="bm-btn" data-bm="vworld-midnight">야간지도</button>
+        <button type="button" class="bm-btn" data-bm="vworld-satellite">위성+지명</button>
+        <button type="button" class="bm-btn" data-bm="osm">OSM</button>
+      </div>
+
+      <!-- Right Slide-over Detail / Edit Drawer -->
+      <aside class="detail-drawer hidden" id="detail-drawer">
+        <div class="drawer-head">
+          <div>
+            <span class="drawer-kicker" id="drawer-kicker">시설물 상세 정보</span>
+            <h3 id="drawer-title">-</h3>
+          </div>
+          <button type="button" class="close-x" id="btn-close-drawer" aria-label="닫기">✕</button>
+        </div>
+        <div class="drawer-body" id="drawer-body"></div>
+      </aside>
+
+      <!-- Bottom-Right Legend & Coordinate HUD -->
+      <div class="map-hud">
+        <div class="legend-row">
+          <span class="leg"><i class="dot normal"></i>정상</span>
+          <span class="leg"><i class="dot warn"></i>경고</span>
+          <span class="leg"><i class="dot down"></i>장애/단절</span>
+          <span class="leg"><i class="line route"></i>주 라우팅</span>
+          <span class="leg"><i class="line backup"></i>예비 우회</span>
+          <span class="leg"><i class="line trace"></i>정상 추적</span>
+        </div>
+        <div class="coord-hud" id="coord-hud">EPSG:4326 — 127.72000, 36.28000 | EPSG:3857 — 14217726, 4339252</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Architecture Presentation Modal -->
+  <div class="modal-backdrop hidden" id="arch-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>GeoPulse 전국 GIS 네트워크 · 라우팅 관제 아키텍처</h3>
+          <span class="modal-sub">이전 회사 GIS 관제 프로젝트의 백엔드·공간DB·OpenLayers 역량을 전국 38개 시·군·구청 네트워크 및 라우팅 도메인으로 클린룸 재구현했습니다.</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline" id="btn-arch-close">닫기</button>
+      </div>
+      <div class="modal-body">
+        <div class="arch-grid">
+          <div class="arch-item">
+            <span class="arch-tag">전국 38개 시·군·구청 · PostGIS</span>
+            <h4>전국 토폴로지 CRUD · 반경 검색 · 측정 도구</h4>
+            <p>서울·인천·경기·강원·충청·전라·경북·경남·제주 38개 시·군·구청과 60개 광역 회선을 PostGIS(GIST 인덱스)로 관리합니다. 길이/면적 측정(ESC 즉시 취소), <code>ST_DWithin</code> 반경 검색, 시설물 수정/위치 이동 시 회선 거리 자동 재계산 및 변경 이력(<code>audit_logs</code>) 추적을 지원합니다.</p>
+          </div>
+          <div class="arch-item">
+            <span class="arch-tag">BGP · OSPF · MPLS Routing</span>
+            <h4>전국 주/예비 라우팅 경로 &amp; 실시간 자동 절체</h4>
+            <p><strong>[라우팅 경로]</strong> 탭에서 경부·호남·영동·동해안·남해안·제주 해저 이중화 등 10개 전국 라우팅 정책의 주 경로(실선)와 예비 우회 경로(점선)를 비교하고, 주 경로 장애 시 실시간 우회 절체(Failover) 상태를 확인할 수 있습니다.</p>
+          </div>
+          <div class="arch-item">
+            <span class="arch-tag">Traceroute · BlockingQueue</span>
+            <h4>라우터 홉별 정밀 진단 &amp; 단절 지점 강조</h4>
+            <p><strong>[정밀 진단]</strong> 탭에서 출발·도착 시설물을 지정하면 <code>LinkedBlockingQueue</code> 비동기 워커가 라우터를 순차 추적하며 통과 구간(초록), <strong>단절 지점(빨간 강조)</strong>, 미도달 구간(점선)과 홉별 RTT를 시각화합니다.</p>
+          </div>
+          <div class="arch-item">
+            <span class="arch-tag">WITH RECURSIVE · SSE · Apache POI</span>
+            <h4>재귀 CTE 최단경로 · 실시간 감시 · 스트리밍 엑셀</h4>
+            <p>지리 코리더 프루닝이 적용된 PostgreSQL <code>WITH RECURSIVE</code> 최단 경로 Top 5, <code>ThreadPoolExecutor</code> 가상 폴링 + <code>SseEmitter</code> 실시간 푸시, <code>SXSSFWorkbook</code> 4개 시트 통합 엑셀 리포트를 제공합니다.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/gis-monitor/vendor/ol.js"></script>
+  <script src="/gis-monitor/app.js?v=5"></script>
+</body>
+</html>

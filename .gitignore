@@ -1,0 +1,19 @@
+# Secrets & Local Env
+.env
+.env.*
+!.env.example
+
+# Gradle & Build Artifacts
+.gradle/
+build/
+out/
+*.jar
+*.war
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+*.log
+.DS_Store
+Thumbs.db

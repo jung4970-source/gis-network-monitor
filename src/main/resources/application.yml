@@ -1,0 +1,36 @@
+server:
+  port: 18095
+  servlet:
+    context-path: /gis-monitor
+  forward-headers-strategy: native
+
+spring:
+  application:
+    name: gis-network-monitor
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:gis-monitor-db}:${DB_PORT:5432}/${DB_NAME:geopulse}
+    username: ${DB_USER:geopulse}
+    password: ${DB_PASSWORD:change-me-db-password}
+    hikari:
+      maximum-pool-size: 8
+      connection-timeout: 15000
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+logging:
+  level:
+    root: INFO
+    xyz.jigproject.geopulse: INFO
+
+vworld:
+  api-key: ${VWORLD_API_KEY:}
+

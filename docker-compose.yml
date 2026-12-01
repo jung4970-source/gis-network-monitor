@@ -1,0 +1,39 @@
+services:
+  gis-monitor-db:
+    image: postgis/postgis:15-3.4-alpine
+    container_name: gis-monitor-db
+    environment:
+      - POSTGRES_DB=${DB_NAME:-geopulse}
+      - POSTGRES_USER=${DB_USER:-geopulse}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-change-me-db-password}
+      - TZ=Asia/Seoul
+    volumes:
+      - gis_monitor_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-geopulse} -d ${DB_NAME:-geopulse}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  gis-monitor-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gis-monitor-app
+    depends_on:
+      gis-monitor-db:
+        condition: service_healthy
+    ports:
+      - "18095:18095"
+    environment:
+      - DB_HOST=gis-monitor-db
+      - DB_PORT=5432
+      - DB_NAME=${DB_NAME:-geopulse}
+      - DB_USER=${DB_USER:-geopulse}
+      - DB_PASSWORD=${DB_PASSWORD:-change-me-db-password}
+      - VWORLD_API_KEY=${VWORLD_API_KEY:-}
+    restart: unless-stopped
+
+volumes:
+  gis_monitor_pgdata:

@@ -2,7 +2,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 
 const API_BASE = '/gis-monitor/api';
-const THEME_KEY = 'jig_portal_theme';
+const THEME_KEY = 'jig_portal_theme_v2';
 
 const NODE_TYPE_LABELS = {
   CORE_DC: '광역 코어 센터',

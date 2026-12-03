@@ -7,17 +7,18 @@
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem('jig_portal_theme');
+        var saved = localStorage.getItem('jig_portal_theme_v2');
         if (saved === 'dark' || saved === 'light') {
           document.documentElement.setAttribute('data-theme', saved);
-        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-          document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+          document.documentElement.setAttribute('data-theme', 'light');
         }
       } catch (e) {}
     })();
   </script>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="/gis-monitor/vendor/ol.css" />
-  <link rel="stylesheet" href="/gis-monitor/styles.css?v=5" />
+  <link rel="stylesheet" href="/gis-monitor/styles.css?v=6" />
 </head>
 <body>
   <!-- Top Header -->
@@ -46,6 +47,7 @@
       <a class="btn btn-sm btn-primary" href="/gis-monitor/api/reports/excel">엑셀 리포트</a>
       <button type="button" class="btn btn-sm btn-outline" id="btn-arch-modal">기술 소개</button>
       <button type="button" class="btn btn-sm btn-outline" id="btn-theme-toggle" title="라이트/다크 전환">다크</button>
+      <a class="btn btn-sm btn-outline" href="/k8s-monitor/">K8s 관제</a>
       <a class="btn btn-sm btn-outline" href="/">← 포트폴리오</a>
     </div>
   </header>
@@ -357,6 +359,6 @@
 
   <div class="toast hidden" id="toast"></div>
   <script src="/gis-monitor/vendor/ol.js"></script>
-  <script src="/gis-monitor/app.js?v=5"></script>
+  <script src="/gis-monitor/app.js?v=6"></script>
 </body>
 </html>

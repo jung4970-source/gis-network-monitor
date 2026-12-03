@@ -1,17 +1,17 @@
 :root,
 [data-theme="light"] {
-  --bg: #f4f6f9;
+  --bg: #eef2f6;
   --surface: #ffffff;
-  --surface-sub: #f8f9fb;
-  --surface-hover: #eef2f7;
-  --border: #dfe4ec;
-  --border-strong: #c7d0dd;
-  --text: #111827;
-  --text-2: #374151;
-  --muted: #6b7280;
+  --surface-sub: #f8fafc;
+  --surface-hover: #f1f5f9;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text: #0f172a;
+  --text-2: #334155;
+  --muted: #64748b;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
-  --accent-soft: #eff4ff;
+  --accent-soft: #eff6ff;
   --accent-border: #bfdbfe;
   --ok: #16a34a;
   --ok-soft: #ecfdf3;
@@ -19,29 +19,29 @@
   --warn-soft: #fffbeb;
   --down: #dc2626;
   --down-soft: #fef2f2;
-  --shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+  --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
 
 [data-theme="dark"] {
-  --bg: #0e1116;
-  --surface: #151a22;
-  --surface-sub: #1b212b;
-  --surface-hover: #232b38;
-  --border: #27303f;
-  --border-strong: #394558;
-  --text: #f3f4f6;
-  --text-2: #d1d5db;
-  --muted: #9ca3af;
+  --bg: #0c1017;
+  --surface: #151b23;
+  --surface-sub: #1b222c;
+  --surface-hover: #222b37;
+  --border: #26303d;
+  --border-strong: #374558;
+  --text: #f1f5f9;
+  --text-2: #cbd5e1;
+  --muted: #94a3b8;
   --accent: #3b82f6;
   --accent-hover: #60a5fa;
-  --accent-soft: rgba(59, 130, 246, 0.14);
-  --accent-border: rgba(59, 130, 246, 0.36);
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-border: rgba(59, 130, 246, 0.38);
   --ok: #22c55e;
-  --ok-soft: rgba(34, 197, 94, 0.14);
+  --ok-soft: rgba(34, 197, 94, 0.16);
   --warn: #f59e0b;
-  --warn-soft: rgba(245, 158, 11, 0.14);
+  --warn-soft: rgba(245, 158, 11, 0.16);
   --down: #ef4444;
-  --down-soft: rgba(239, 68, 68, 0.15);
+  --down-soft: rgba(239, 68, 68, 0.16);
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
 }
 
@@ -51,7 +51,8 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', sans-serif;
+  font-family: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 a { color: inherit; text-decoration: none; }
@@ -71,10 +72,11 @@ a { color: inherit; text-decoration: none; }
 }
 .brand { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
 .brand-mark {
-  width: 32px; height: 32px; border-radius: 8px;
-  background: var(--text); color: var(--surface);
-  font-weight: 800; font-size: 0.8rem;
+  width: 34px; height: 28px; border-radius: 7px;
+  background: var(--accent); color: #ffffff;
+  font-weight: 800; font-size: 0.76rem;
   display: grid; place-items: center;
+  letter-spacing: 0.02em;
 }
 .brand h1 { margin: 0; font-size: 0.95rem; line-height: 1.2; display: flex; align-items: baseline; gap: 6px; }
 .brand-sub { font-size: 0.76rem; font-weight: 600; color: var(--accent); }
